@@ -10,6 +10,7 @@ except FileNotFoundError:
     st.error("⚠️ System Error: 'train.csv' not found. Ensure it is in the root directory.")
     st.stop()
 
+# --- SURGICAL KNOWLEDGE BASE ---
 surgical_protocols = {
     "Frontal": "Standard pterional approach. Monitor for personality or motor changes. High focus on preserving the superior sagittal sinus.",
     "Temporal": "Subtemporal or transtemporal approach. Caution near the Sylvian fissure and speech centers.",
@@ -26,14 +27,28 @@ surgical_risks = {
     "Cerebellum": "Risk of Cerebellar Mutism or permanent coordination (Ataxia) issues."
 }
 
-# --- WEB PAGE CONFIG ---
+# --- WEB PAGE CONFIG & THEME ---
 st.set_page_config(page_title="Project AURA | Lead Engineer Alanoud", layout="wide")
 
 st.markdown("""
     <style>
     .stApp { background-color: #0e1117; }
+    
+    /* EXPLAINER BOX STYLE */
+    .explainer-box {
+        background-color: #1a1c24;
+        padding: 25px;
+        border-radius: 12px;
+        border-left: 6px solid #00b4d8;
+        margin-bottom: 30px;
+        line-height: 1.6;
+        color: #e0e0e0;
+    }
+    .aura-title { color: #00b4d8; font-size: 1.8rem; font-weight: 800; margin-bottom: 10px; }
+
+    /* SIDEBAR & WARNING STYLE */
     .advisory-box { background-color: #211d12; color: #ffcc00; padding: 12px; border-radius: 8px; border: 1px solid #ffcc00; font-size: 0.85rem; margin-top: 10px; }
-    h1 { color: #ffffff; font-weight: 800; font-size: 3rem; margin-bottom: 0px; }
+    h1 { color: #ffffff; font-weight: 800; font-size: 3.2rem; margin-bottom: 0px; }
     [data-testid="stSidebar"] { background-color: #161b22 !important; }
     [data-testid="stChatMessage"] { border-radius: 15px; margin-bottom: 10px; }
     </style>
@@ -65,7 +80,7 @@ for p_name in list(st.session_state.all_chats.keys()):
 st.sidebar.markdown("---")
 st.sidebar.markdown("""<div class="advisory-box"><b>⚠️ Warning:</b> Decisions by MD only.</div>""", unsafe_allow_html=True)
 
-# --- HEADER WITH ALIGNED LOGO ---
+# --- HEADER WITH LOGO ---
 col_title, col_logo = st.columns([2.5, 1.5])
 with col_title:
     st.title("Project AURA: Clinical AI")
@@ -78,9 +93,18 @@ with col_logo:
         st.markdown(f'<div style="margin-top:-95px; margin-left:-90px;"><img src="data:image/png;base64,{data_uri}" width="350"></div>', unsafe_allow_html=True)
     except: st.write("📌 *Logo*")
 
+# --- RESTORED SYSTEM EXPLANATION ---
+st.markdown(f"""
+<div class="explainer-box">
+    <div class="aura-title">Welcome to Project AURA</div>
+    AURA (<b>Alanoud's Unified Research Assistant</b>) is a high-performance clinical engine designed to assist in neurological research. 
+    By querying over <b>250,000 matching records</b>, AURA provides data-driven surgical protocols and anatomical risk assessments.
+</div>
+""", unsafe_allow_html=True)
+
 # --- CHAT DISPLAY ---
 if st.session_state.current_patient not in st.session_state.all_chats:
-    st.session_state.all_chats[st.session_state.current_patient] = [{"role": "assistant", "content": "Consultant AURA active. Please provide patient's name and case details."}]
+    st.session_state.all_chats[st.session_state.current_patient] = [{"role": "assistant", "content": "Consultant AURA active. Please provide patient details (Name, Age, Location)."}]
 
 current_messages = st.session_state.all_chats[st.session_state.current_patient]
 
@@ -99,9 +123,8 @@ if user_query := st.chat_input("Enter clinical data..."):
     # 2. Name Detection (Only for 'New Case')
     name_found = None
     if st.session_state.current_patient == "New Case":
-        # Look for capitalized words that aren't common instructions
         words = re.findall(r'\b[A-Z][a-z]+\b', user_query)
-        forbidden = ["Patient", "The", "Name", "Case", "This", "Lobe", "Frontal", "Temporal", "Parietal", "Occipital", "Cerebellum", "What"]
+        forbidden = ["Patient", "The", "Name", "Case", "This", "Lobe", "Frontal", "Temporal", "Parietal", "Occipital", "Cerebellum", "What", "Aura"]
         names = [w for w in words if w not in forbidden]
         if names:
             name_found = names[0]
@@ -111,7 +134,7 @@ if user_query := st.chat_input("Enter clinical data..."):
     similar = filtered[(filtered['Age'] >= age - 5) & (filtered['Age'] <= age + 5)]
     avg_success = similar['Survival_Rate(%)'].mean() if not similar.empty else 0
     
-    is_plan = any(w in user_query.lower() for w in ["plan", "approach", "surgery", "risk", "steps", "treatment"])
+    is_plan = any(w in user_query.lower() for w in ["plan", "approach", "surgery", "risk", "steps", "treatment", "recommended"])
     
     display_name = name_found if name_found else st.session_state.current_patient
 
@@ -127,24 +150,22 @@ if user_query := st.chat_input("Enter clinical data..."):
 * **Standard Risks:** Hemorrhage, infection, neurological deficit.
 
 **3. Statistical Prognosis:**
-* Predicted Success Rate: **{avg_success:.1f}%**
-* Analysis Scope: **{len(similar):,}** similar cases.
+* Predicted Success: **{avg_success:.1f}%**
+* Analysis Scope: **{len(similar):,}** similar records.
 
 **4. Engineering Note:**
-* Intraoperative mapping recommended for functional preservation of the {loc} region.
+* Intraoperative mapping recommended for functional preservation.
 """
     else:
-        response = f"🟢 **File Updated:** {display_name} ({age} y/o). Location: {loc}. Statistical success is **{avg_success:.1f}%**."
+        response = f"🟢 **Analysis for {display_name}:** A {age} y/o in the {loc} lobe shows a statistical success rate of **{avg_success:.1f}%** based on **{len(similar):,}** matching cases."
 
-    # 4. Save and Rerun (Crucial Step)
+    # 4. Save and Rerun
     if name_found:
-        # Move messages from "New Case" to the actual name
         st.session_state.all_chats[name_found] = st.session_state.all_chats.pop("New Case")
         st.session_state.all_chats[name_found].append({"role": "user", "content": user_query})
         st.session_state.all_chats[name_found].append({"role": "assistant", "content": response})
         st.session_state.current_patient = name_found
     else:
-        # Append to existing chat
         st.session_state.all_chats[st.session_state.current_patient].append({"role": "user", "content": user_query})
         st.session_state.all_chats[st.session_state.current_patient].append({"role": "assistant", "content": response})
     
